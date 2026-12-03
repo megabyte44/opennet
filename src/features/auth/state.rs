@@ -22,21 +22,24 @@ pub struct AuthState {
     credentials_invalid: Signal<bool>,
     /// Account list + active slot, mirrored to `accounts.json`.
     registry: Signal<Registry>,
-    /// While adding an account: the slot to go back to on cancel.
-    return_to: Signal<Option<String>>,
 }
 
 /// Opens sastrakit once and provides the context. Call in `AppRoot`.
 pub fn use_auth_provider() -> AuthState {
     let state = use_context_provider(|| {
         let mut registry = accounts::load();
-        // Killed during "Add account": reopen a real account, drop the slot.
+        // Killed during "Add account": go back to the account it started
+        // from (or any listed one) and drop the unused slot.
         if registry.get(&registry.active).is_none() {
-            if let Some(first) = registry.accounts.first().map(|a| a.id.clone()) {
+            let back = registry
+                .return_to
+                .take()
+                .or_else(|| registry.accounts.first().map(|a| a.id.clone()));
+            if let Some(back) = back.filter(|b| *b != registry.active) {
                 service::delete_slot(&registry.active);
-                registry.active = first;
-                accounts::save(&registry);
+                registry.active = back;
             }
+            accounts::save(&registry);
         }
         let (handle, error) = match service::open_kit(&registry.active) {
             Ok(h) => (Some(h), None),
@@ -52,7 +55,6 @@ pub fn use_auth_provider() -> AuthState {
             logged_in: Signal::new_in_scope(logged_in, root),
             credentials_invalid: Signal::new_in_scope(false, root),
             registry: Signal::new_in_scope(registry, root),
-            return_to: Signal::new_in_scope(None, root),
         }
     });
     // Accounts signed in before multi-account support aren't listed yet.
@@ -109,7 +111,7 @@ impl AuthState {
 
     /// True while Login is shown for "Add account" (it offers Cancel).
     pub fn adding_account(&self) -> bool {
-        self.return_to.read().is_some()
+        self.registry.read().return_to.is_some()
     }
 
     /// Signs in (captcha solved on-device), records the account and starts a
@@ -129,10 +131,11 @@ impl AuthState {
             .await
             .map_err(|e| LoginFailure::from_error(&e))?;
         service::save_last_reg_no(reg_no);
-        self.registry
-            .with_mut(|r| r.upsert(&active, reg_no.trim(), None));
+        self.registry.with_mut(|r| {
+            r.upsert(&active, reg_no.trim(), None);
+            r.return_to = None;
+        });
         accounts::save(&self.registry.peek());
-        self.return_to.set(None);
         self.credentials_invalid.set(false);
         self.logged_in.set(true);
         self.start_sync();
@@ -145,10 +148,16 @@ impl AuthState {
     /// Afterwards the account's display name is refreshed from the profile.
     pub fn start_sync(mut self) {
         let Some(kit) = self.kit() else { return };
+        let slot = self.active_id();
         // Not tied to the calling screen: Login unmounts right after sign-in.
         dioxus::core::spawn_forever(async move {
             if let Err(e) = kit.sync(SyncOptions::default()).await {
                 log::warn!("auth: background sync failed: {e}");
+            }
+            // The user may have switched accounts meanwhile: this result
+            // belongs to `slot` only.
+            if self.active_id() != slot {
+                return;
             }
             if kit.credentials_invalid() {
                 self.credentials_invalid.set(true);
@@ -205,19 +214,21 @@ impl AuthState {
         let previous = self.active_id();
         let slot = accounts::new_slot_id();
         self.switch_to(&slot)?;
-        self.return_to.set(Some(previous));
+        self.registry.with_mut(|r| r.return_to = Some(previous));
+        accounts::save(&self.registry.peek());
         Ok(())
     }
 
     /// Leaves "Add account" without signing in: back to the previous account,
     /// and the unused slot is deleted.
     pub fn cancel_add_account(mut self) -> Result<(), String> {
-        let Some(previous) = self.return_to.peek().clone() else {
+        let Some(previous) = self.registry.peek().return_to.clone() else {
             return Ok(());
         };
         let abandoned = self.active_id();
         self.switch_to(&previous)?;
-        self.return_to.set(None);
+        self.registry.with_mut(|r| r.return_to = None);
+        accounts::save(&self.registry.peek());
         if abandoned != previous && self.registry.peek().get(&abandoned).is_none() {
             service::delete_slot(&abandoned);
         }
@@ -233,7 +244,10 @@ impl AuthState {
             service::wipe(&handle).await?;
         }
         let removed = self.active_id();
-        self.registry.with_mut(|r| r.remove(&removed));
+        self.registry.with_mut(|r| {
+            r.remove(&removed);
+            r.return_to = None;
+        });
         let next = self.registry.peek().accounts.first().map(|a| a.id.clone());
         // The legacy slot is reusable once wiped; others get a new folder.
         let target = next.unwrap_or_else(|| {
@@ -243,15 +257,21 @@ impl AuthState {
                 accounts::new_slot_id()
             }
         });
+        // Saved before anything is deleted, so a failed switch can't leave the
+        // removed account listed or active on disk.
+        self.registry.with_mut(|r| r.active.clone_from(&target));
+        accounts::save(&self.registry.peek());
         self.handle.set(None);
+        // Force the switch even though `active` already names the target.
         self.registry.with_mut(|r| r.active = String::new());
-        if let Err(e) = self.switch_to(&target) {
-            self.open_error.set(Some(e));
-        }
+        let switched = self.switch_to(&target);
         if removed != target {
             service::delete_slot(&removed);
         }
-        self.return_to.set(None);
+        if let Err(e) = switched {
+            self.registry.with_mut(|r| r.active.clone_from(&target));
+            self.open_error.set(Some(e));
+        }
         Ok(())
     }
 }

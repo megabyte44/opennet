@@ -14,10 +14,30 @@ use crate::ui::{Card, Stack, Text, TextVariant};
 /// calls `on_open` (the host navigates to the Timetable tab).
 #[component]
 pub fn TodayCard(on_open: EventHandler<()>) -> Element {
-    let Some(kit) = use_auth().kit() else {
-        return rsx! {};
-    };
-    let service = use_hook(|| TimetableService::new(kit));
+    // The guard lives here and the hooks in `TodayBody`, so a handle that
+    // comes and goes never changes the order hooks run in.
+    match use_auth().kit() {
+        Some(kit) => rsx! {
+            TodayBody { kit: KitProp(kit), on_open }
+        },
+        None => rsx! {},
+    }
+}
+
+/// Props wrapper: equality is trivially true; an account switch remounts
+/// everything under the router anyway.
+#[derive(Clone)]
+struct KitProp(sastrakit::Sastrakit);
+
+impl PartialEq for KitProp {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+#[component]
+fn TodayBody(kit: KitProp, on_open: EventHandler<()>) -> Element {
+    let service = use_hook(|| TimetableService::new(kit.0.clone()));
     let state = use_timetable_provider(service);
     let load = state.load.read();
     let LoadState::Ready { data, .. } = &*load else {

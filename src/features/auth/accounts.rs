@@ -48,6 +48,10 @@ pub struct Registry {
     /// Slot opened at launch.
     pub active: String,
     pub accounts: Vec<AccountEntry>,
+    /// While adding an account: the slot to go back to (kept on disk so a
+    /// restart mid-way can still reach it).
+    #[serde(default)]
+    pub return_to: Option<String>,
 }
 
 impl Registry {
@@ -123,6 +127,7 @@ pub fn load() -> Registry {
         _ => Registry {
             active: LEGACY_SLOT.into(),
             accounts: Vec::new(),
+            return_to: None,
         },
     }
 }

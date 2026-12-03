@@ -58,7 +58,8 @@ pub fn day_rows(day: &DaySchedule) -> Vec<DayRow> {
             let mergeable = match (&last.kind, &kind) {
                 (RowKind::Free, RowKind::Free) => true,
                 (RowKind::Class { name: a, .. }, RowKind::Class { name: b, .. }) => {
-                    a == b && last.to.0 + 1 == slot.period.no.0
+                    // Not across a break: `now` would mark the row during it.
+                    a == b && last.to.0 + 1 == slot.period.no.0 && last.end == slot.period.start
                 }
                 _ => false,
             };

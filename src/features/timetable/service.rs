@@ -243,7 +243,12 @@ pub fn bell_from_portal(times: &[PeriodTimeView]) -> BellSchedule {
             .windows(2)
             .all(|w| w[0].end <= w[1].start && w[0].no < w[1].no);
     let standard = BellSchedule::standard();
-    if sane {
+    // A partial list would silently drop classes in the missing periods.
+    let complete = standard
+        .periods
+        .iter()
+        .all(|s| periods.iter().any(|p| p.no == s.no));
+    if sane && complete {
         BellSchedule {
             periods,
             ..standard
@@ -300,21 +305,26 @@ mod tests {
             end_time: t(9, 0),
         }];
         assert_eq!(bell_from_portal(&bad), BellSchedule::standard());
-        let good = [
-            PeriodTimeView {
-                period_no: 2,
-                start_time: t(9, 45),
-                end_time: t(10, 35),
-            },
-            PeriodTimeView {
-                period_no: 1,
-                start_time: t(8, 45),
-                end_time: t(9, 35),
-            },
-        ];
-        let b = bell_from_portal(&good);
-        assert_eq!(b.periods.len(), 2);
+        let standard = BellSchedule::standard();
+        // Every standard period, 5 minutes later than usual, listed in reverse.
+        let shifted: Vec<PeriodTimeView> = standard
+            .periods
+            .iter()
+            .rev()
+            .map(|p| PeriodTimeView {
+                period_no: p.no.0,
+                start_time: t(u32::from(p.start.0 / 60), u32::from(p.start.0 % 60) + 5),
+                end_time: t(u32::from(p.end.0 / 60), u32::from(p.end.0 % 60) + 5),
+            })
+            .collect();
+        let b = bell_from_portal(&shifted);
+        assert_eq!(b.periods.len(), standard.periods.len());
         assert_eq!(b.periods[0].no, PeriodNo(1));
-        assert_eq!(b.periods[1].end, ClockTime(10 * 60 + 35));
+        assert_eq!(
+            b.periods[0].start,
+            ClockTime(standard.periods[0].start.0 + 5)
+        );
+        // A partial list would drop classes in the missing periods.
+        assert_eq!(bell_from_portal(&shifted[..2]), standard);
     }
 }

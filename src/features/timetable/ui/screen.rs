@@ -151,7 +151,6 @@ fn DayContent() -> Element {
     let state = use_timetable_state();
     let week = use_week_schedule(state);
     let status = use_now_status(state);
-    let labs = use_lab_choices(state);
     let now = *state.now.read();
     let selected = *state.selected_day.read();
     let day: Option<DaySchedule> = week
@@ -159,7 +158,6 @@ fn DayContent() -> Element {
         .as_ref()
         .and_then(|w| w.days.iter().find(|d| d.weekday == selected).cloned());
     let today_tab = current_weekday(now.date, *state.week_start.read());
-    let lab_count = labs.read().len();
     rsx! {
         if let Some(status) = status.read().clone() {
             NowBanner { status, upcoming: None }
@@ -172,25 +170,7 @@ fn DayContent() -> Element {
         if let Some(day) = day {
             DayView { day, now }
         }
-        if lab_count > 0 {
-            Card {
-                Stack {
-                    Text { variant: TextVariant::Heading, "Pick your lab days" }
-                    Text { variant: TextVariant::Caption,
-                        if lab_count == 1 {
-                            "A split-batch lab appears on more than one day."
-                        } else {
-                            "{lab_count} split-batch labs appear on more than one day."
-                        }
-                    }
-                    // TODO(timetable): opens the lab-days sheet (not built yet).
-                    Button {
-                        label: "Choose",
-                        variant: ButtonVariant::Secondary,
-                        full_width: true,
-                    }
-                }
-            }
-        }
+        // The "Pick your lab days" card returns with the lab-days sheet; a
+        // button with nowhere to go would just stay on screen.
     }
 }
