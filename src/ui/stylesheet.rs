@@ -9,10 +9,11 @@ use std::sync::LazyLock;
 use dioxus::prelude::*;
 
 use super::layout::{crash_screen, offline_banner, screen, shell, tab_bar, toast_host, top_bar};
-use super::patterns::theme_mode_picker;
+use super::patterns::{link_grid, theme_mode_picker};
 use super::primitives::{
-    banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, section,
-    section_header, sheet, spinner, stack, text, text_field, toast,
+    badge, banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, progress_bar,
+    progress_ring, section, section_header, sheet, spinner, stack, stat_tile, tabs, text,
+    text_field, toast,
 };
 use super::theme::css::theme_css;
 
@@ -58,7 +59,13 @@ const PARTS: &[&str] = &[
     text_field::CSS,
     sheet::CSS,
     confirm_dialog::CSS,
+    badge::CSS,
+    progress_bar::CSS,
+    progress_ring::CSS,
+    stat_tile::CSS,
+    tabs::CSS,
     // patterns
+    link_grid::CSS,
     theme_mode_picker::CSS,
     // layout
     shell::CSS,
