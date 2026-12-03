@@ -11,7 +11,7 @@ use crate::features::auth::ui::SignOutSection;
 use crate::features::campus_map;
 use crate::features::student_details::ui::DetailsSection;
 use crate::ui::layout::{Route, Screen, TopBar};
-use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Section};
+use crate::ui::primitives::{Card, EmptyState, IconName, ListRow, Section};
 use crate::ui::ThemeModePicker;
 
 /// Placeholder body for a screen whose feature is not built yet.
@@ -71,25 +71,7 @@ pub fn NotFound(segments: Vec<String>) -> Element {
 #[component]
 pub fn Home() -> Element {
     rsx! {
-        TabRoot {
-            title: "Home",
-            icon: IconName::Home,
-            blurb: "Today's classes, attendance and quick links will live here.",
-            actions: rsx! {
-                Button {
-                    icon: IconName::Bell,
-                    aria_label: "Updates",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Updates {}); },
-                }
-                Button {
-                    icon: IconName::User,
-                    aria_label: "Profile",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Profile {}); },
-                }
-            },
-        }
+        crate::features::home::HomeScreen {}
     }
 }
 
