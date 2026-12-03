@@ -732,14 +732,38 @@ window.opennetMap = (() => {
     else map.easeTo({ center: centroids[id], zoom: 18.5, duration: dur(800) });
   }
 
-  // Campus camera: fit to the boundary, then zoom in a notch when the card is tall
-  // and narrow so the map fills it instead of floating in empty space.
+  // Campus camera: the boundary centred in the card, 16 px padding, tilt included.
+  // It is measured by projecting the boundary corners (the tilt and perspective make a
+  // plain cameraForBounds leave empty bands). On a card narrower than the campus is
+  // wide it fits the height and crops the sides (at most 1.3 zoom levels past "contain").
   function homeCamera() {
+    const pad = 16, pitch = 35;
     const el = map.getContainer();
-    const cam = map.cameraForBounds(campusBounds, { padding: 12 });
-    if (!cam) return { pitch: 35, bearing: 0 };
-    const tall = el.clientHeight / Math.max(1, el.clientWidth) > 1.1;
-    return { ...cam, zoom: cam.zoom + (tall ? 0.7 : 0), pitch: 35, bearing: 0 };
+    const cw = el.clientWidth, ch = el.clientHeight;
+    const [[x0, y0], [x1, y1]] = campusBounds;
+    const corners = [[x0, y0], [x0, y1], [x1, y0], [x1, y1]];
+    const saved = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+    map.jumpTo({ center: [(x0 + x1) / 2, (y0 + y1) / 2], bearing: 0, pitch, zoom: Math.max(map.getZoom(), 15) });
+    const box = () => {
+      const pts = corners.map((c) => map.project(c));
+      const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    };
+    let contain = null;
+    for (let i = 0; i < 4; i++) {
+      const b = box();
+      const sContain = Math.min((cw - 2 * pad) / b.w, (ch - 2 * pad) / b.h);
+      const sCover = (ch - 2 * pad) / b.h;
+      const s = Math.min(sCover, sContain * 2 ** 1.3);
+      if (contain === null) contain = sContain;
+      map.setZoom(map.getZoom() + Math.log2(s));
+      const a = box();
+      const dx = cw / 2 - (a.x + a.w / 2), dy = ch / 2 - (a.y + a.h / 2);
+      map.setCenter(map.unproject([cw / 2 - dx, ch / 2 - dy]));
+    }
+    const cam = { center: map.getCenter(), zoom: map.getZoom(), pitch, bearing: 0 };
+    map.jumpTo(saved);
+    return cam;
   }
 
   function recenter() {
