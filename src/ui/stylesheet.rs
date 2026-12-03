@@ -23,7 +23,7 @@ use super::theme::css::theme_css;
 pub(crate) const BASE_CSS: &str = "*,*::before,*::after{box-sizing:border-box}\
 :root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}\
 html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--c-bg)}\
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}\
+body{font-family:'Urbanist',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}\
 #main{height:100%}\
 .ui-theme{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--c-bg);color:var(--c-text);transition:background-color 200ms ease,color 200ms ease}\
 h1,h2,h3,h4,p{margin:0}\
@@ -70,8 +70,21 @@ const PARTS: &[&str] = &[
     crash_screen::CSS,
 ];
 
+/// Urbanist variable font (OFL, `assets/fonts/OFL.txt`), bundled so the app
+/// stays offline; embedded as a data URI because assets are compiled in.
+const URBANIST_TTF: &[u8] = include_bytes!("../../assets/fonts/Urbanist.ttf");
+
+fn font_face_css() -> String {
+    use base64::Engine as _;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(URBANIST_TTF);
+    format!(
+        "@font-face{{font-family:'Urbanist';font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/ttf;base64,{b64}) format('truetype')}}"
+    )
+}
+
 static STYLESHEET: LazyLock<String> = LazyLock::new(|| {
-    let mut css = theme_css();
+    let mut css = font_face_css();
+    css.push_str(&theme_css());
     for part in PARTS {
         css.push_str(part);
     }
