@@ -91,23 +91,8 @@ pub fn Attendance() -> Element {
 
 #[component]
 pub fn CampusMap() -> Element {
-    let mut open = use_signal(|| false);
-    if open() {
-        return rsx! {
-            campus_map::CampusMap { on_close: move |()| open.set(false) }
-        };
-    }
     rsx! {
-        Screen {
-            header: rsx! { TopBar { title: "Campus map" } },
-            EmptyState {
-                icon: IconName::Map,
-                title: "Find your way around campus",
-                message: "Offline map with live building detection.",
-                action_label: "Open map",
-                on_action: move |()| open.set(true),
-            }
-        }
+        campus_map::CampusMap {}
     }
 }
 
