@@ -139,6 +139,11 @@ pub fn AttendanceScreen() -> Element {
         Screen {
             header: rsx! { TopBar { title: "Attendance" } },
             refreshing: syncing() && has_rows,
+            on_refresh: move |()| {
+                if !*syncing.peek() {
+                    load(true);
+                }
+            },
             {body}
         }
     }

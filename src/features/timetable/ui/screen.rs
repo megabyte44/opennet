@@ -58,7 +58,10 @@ pub fn TimetableScreen() -> Element {
 fn TimetableRoot(kit: KitProp) -> Element {
     let service = use_hook(|| TimetableService::new(kit.0.clone()));
     let state = use_timetable_provider(service.clone());
-    use_context_provider(|| service);
+    use_context_provider({
+        let service = service.clone();
+        || service
+    });
     let refreshing = matches!(
         &*state.load.read(),
         LoadState::Ready {
@@ -84,6 +87,12 @@ fn TimetableRoot(kit: KitProp) -> Element {
         Screen {
             header: rsx! { TopBar { title: "Timetable", actions } },
             refreshing,
+            on_refresh: move |()| {
+                if !refreshing {
+                    let service = service.clone();
+                    spawn(async move { state.refresh(service).await });
+                }
+            },
             TimetableBody {}
         }
     }

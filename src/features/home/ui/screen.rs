@@ -3,7 +3,7 @@
 //! sastrakit's local store; nothing here waits on the network.
 
 use dioxus::prelude::*;
-use sastrakit::{Residence, Sastrakit};
+use sastrakit::{Residence, Sastrakit, SyncOptions};
 
 use crate::features::attendance::logic as att_logic;
 use crate::features::attendance::model::{Standing, Target};
@@ -25,9 +25,40 @@ use crate::ui::{Banner, LinkGrid, LinkTile, Tone};
 /// Default attendance target (the saved-target loader is not implemented yet).
 const TARGET: Target = Target(75);
 
-/// Home tab root.
+/// Home tab root. Pull-to-refresh force-syncs every sastrakit resource, then
+/// remounts the content so the cache-first reads (and `TodayCard`) re-run.
 #[component]
 pub fn HomeScreen() -> Element {
+    let auth = use_auth();
+    let mut refreshing = use_signal(|| false);
+    let mut revision = use_signal(|| 0_u32);
+    let on_refresh = move |()| {
+        if *refreshing.peek() {
+            return;
+        }
+        let Some(kit) = auth.kit() else { return };
+        refreshing.set(true);
+        spawn(async move {
+            let options = SyncOptions {
+                resources: None,
+                force: true,
+            };
+            if let Err(e) = kit.sync(options).await {
+                log::warn!("home: pull-to-refresh sync failed: {e}");
+            }
+            refreshing.set(false);
+            revision += 1;
+        });
+    };
+    rsx! {
+        for rev in [revision()] {
+            HomeContent { key: "{rev}", refreshing: refreshing(), on_refresh }
+        }
+    }
+}
+
+#[component]
+fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
     let auth = use_auth();
     let details = use_details();
     let kit = auth.kit();
@@ -76,7 +107,7 @@ pub fn HomeScreen() -> Element {
     }
 
     rsx! {
-        Screen { header,
+        Screen { header, refreshing, on_refresh,
             if kit.is_none() {
                 Banner {
                     tone: Tone::Warning,

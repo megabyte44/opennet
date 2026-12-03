@@ -8,7 +8,9 @@ use std::sync::LazyLock;
 
 use dioxus::prelude::*;
 
-use super::layout::{crash_screen, offline_banner, screen, shell, tab_bar, toast_host, top_bar};
+use super::layout::{
+    crash_screen, offline_banner, pull_refresh, screen, shell, tab_bar, toast_host, top_bar,
+};
 use super::patterns::{link_grid, theme_mode_picker};
 use super::primitives::{
     badge, banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, progress_bar,
@@ -70,6 +72,7 @@ const PARTS: &[&str] = &[
     // layout
     shell::CSS,
     screen::CSS,
+    pull_refresh::CSS,
     top_bar::CSS,
     tab_bar::CSS,
     toast_host::CSS,
