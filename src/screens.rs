@@ -96,18 +96,14 @@ pub fn Home() -> Element {
 #[component]
 pub fn Timetable() -> Element {
     rsx! {
-        TabRoot { title: "Timetable", icon: IconName::Clock, blurb: "Your weekly class schedule, day by day." }
+        crate::features::timetable::TimetableScreen {}
     }
 }
 
 #[component]
 pub fn Attendance() -> Element {
     rsx! {
-        TabRoot {
-            title: "Attendance",
-            icon: IconName::Chart,
-            blurb: "Course-wise attendance, bunk planner and hostel logs.",
-        }
+        crate::features::attendance::ui::AttendanceScreen {}
     }
 }
 
