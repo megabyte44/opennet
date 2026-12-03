@@ -70,7 +70,13 @@ pub fn PullRefresh(
         shown - 40.0,
         progress * 270.0
     );
-    let content_style = format!("transform:translateY({shown:.1}px)");
+    // No transform at rest: it would make fixed overlays (sheets) inside
+    // the content position against this box instead of the viewport.
+    let content_style = if dragging && shown > 0.5 {
+        format!("transform:translateY({shown:.1}px)")
+    } else {
+        String::new()
+    };
     let anim = if dragging { "" } else { " ui-pull--settle" };
 
     rsx! {
@@ -127,7 +133,6 @@ pub fn pull_offset(drag_px: f32) -> f32 {
 
 pub(crate) const CSS: &str = ".ui-pull{position:relative;overscroll-behavior-y:contain}\
 .ui-pull__indicator{position:absolute;top:0;left:50%;z-index:2;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface);box-shadow:var(--shadow-low);color:var(--c-primary);pointer-events:none}\
-.ui-pull__content{will-change:transform}\
 .ui-pull--settle .ui-pull__content,.ui-pull--settle .ui-pull__indicator{transition:transform 200ms ease,opacity 200ms ease}";
 
 #[cfg(test)]

@@ -60,6 +60,7 @@ pub fn HomeScreen() -> Element {
 #[component]
 fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
     let auth = use_auth();
+    let mut accounts_open = use_signal(|| false);
     let details = use_details();
     let kit = auth.kit();
 
@@ -87,12 +88,7 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                     variant: ButtonVariant::Ghost,
                     onclick: move |_| { navigator().push(Route::Updates {}); },
                 }
-                Button {
-                    icon: IconName::User,
-                    aria_label: "Profile",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Profile {}); },
-                }
+                crate::features::auth::ui::ProfileButton { on_open: move |()| accounts_open.set(true) }
             },
         }
     };
@@ -108,6 +104,10 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
 
     rsx! {
         Screen { header, refreshing, on_refresh,
+            crate::features::auth::ui::AccountSheet {
+                open: accounts_open(),
+                on_close: move |()| accounts_open.set(false),
+            }
             if kit.is_none() {
                 Banner {
                     tone: Tone::Warning,
