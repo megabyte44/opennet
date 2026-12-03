@@ -43,13 +43,16 @@ pub fn use_auth_provider() -> AuthState {
             Err(e) => (None, Some(e)),
         };
         let logged_in = handle.as_ref().is_some_and(|h| h.kit.is_logged_in());
+        // Owned by the root scope, not AppRoot's: app-wide state that
+        // `spawn_forever` tasks (background sync) also write.
+        let root = ScopeId::ROOT;
         AuthState {
-            handle: Signal::new(handle),
-            open_error: Signal::new(error),
-            logged_in: Signal::new(logged_in),
-            credentials_invalid: Signal::new(false),
-            registry: Signal::new(registry),
-            return_to: Signal::new(None),
+            handle: Signal::new_in_scope(handle, root),
+            open_error: Signal::new_in_scope(error, root),
+            logged_in: Signal::new_in_scope(logged_in, root),
+            credentials_invalid: Signal::new_in_scope(false, root),
+            registry: Signal::new_in_scope(registry, root),
+            return_to: Signal::new_in_scope(None, root),
         }
     });
     // Accounts signed in before multi-account support aren't listed yet.
